@@ -10,6 +10,16 @@ class AddExpenseView extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = Get.find<ExpensesController>();
 
+    // Auto-open category picker on first load
+    if (controller.shouldAutoOpenCategoryPicker.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (controller.shouldAutoOpenCategoryPicker.value) {
+          controller.shouldAutoOpenCategoryPicker.value = false;
+          _showCategoryPicker(controller);
+        }
+      });
+    }
+
     return Scaffold(
       backgroundColor: AppTheme.backgroundPrimary,
       appBar: AppBar(
@@ -34,51 +44,69 @@ class AddExpenseView extends StatelessWidget {
           ),
         ],
       ),
-      body: Column(
+      body: Stack(
         children: [
-          // Scrollable content
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Category Section
-                  _buildCategorySection(controller),
-                  const SizedBox(height: 16),
+          Column(
+            children: [
+              // Scrollable content
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Category Section
+                      _buildCategorySection(controller),
+                      const SizedBox(height: 16),
 
-                  // Amount Section
-                  _buildAmountSection(controller),
-                  const SizedBox(height: 16),
+                      // Amount Section
+                      _buildAmountSection(controller),
+                      const SizedBox(height: 16),
 
-                  // Account Section
-                  _buildAccountSection(controller),
-                  const SizedBox(height: 16),
+                      // Account Section
+                      _buildAccountSection(controller),
+                      const SizedBox(height: 16),
 
-                  // Date Section
-                  _buildDateSection(controller),
-                  const SizedBox(height: 16),
+                      // Date Section
+                      _buildDateSection(controller),
+                      const SizedBox(height: 16),
 
-                  // Time Section
-                  _buildTimeSection(controller),
-                  const SizedBox(height: 16),
+                      // Time Section
+                      _buildTimeSection(controller),
+                      const SizedBox(height: 16),
 
-                  // Name Section
-                  _buildNameSection(controller),
-                  const SizedBox(height: 20),
+                      // Name Section
+                      _buildNameSection(controller),
+                      const SizedBox(height: 20),
 
-                  // More Section
-                  _buildMoreSection(controller),
+                      // More Section
+                      _buildMoreSection(controller),
 
-                  // Add bottom padding for fixed buttons
-                  const SizedBox(height: 120),
-                ],
+                      // Add bottom padding for fixed buttons
+                      const SizedBox(height: 120),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
 
-          // Fixed Action Buttons at bottom
-          _buildFixedActionButtons(controller),
+              // Fixed Action Buttons at bottom
+              _buildFixedActionButtons(controller),
+            ],
+          ),
+          // Invisible overlay to dismiss dropdown when tapping outside
+          Obx(
+            () => controller.isDateDropdownOpen.value
+                ? Positioned.fill(
+                    child: GestureDetector(
+                      onTap: () => controller.toggleDateDropdown(),
+                      behavior: HitTestBehavior.translucent,
+                      child: Container(color: Colors.transparent),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          // Dropdown overlay that appears on top of everything
+          _buildDateDropdownOverlay(controller),
         ],
       ),
     );
@@ -144,24 +172,17 @@ class AddExpenseView extends StatelessWidget {
       children: [
         // Amount Input
         Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-            decoration: BoxDecoration(
-              color: Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(8),
+          child: TextField(
+            controller: controller.amountController,
+            style: TextStyle(
+              color: AppTheme.textPrimary,
+              fontSize: 16,
+              fontWeight: FontWeight.w400,
             ),
-            child: TextField(
-              controller: controller.amountController,
-              style: TextStyle(
-                color: AppTheme.textPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.w400,
-              ),
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                hintText: 'Amount',
-              ),
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              border: InputBorder.none,
+              hintText: 'Amount',
             ),
           ),
         ),
@@ -336,39 +357,51 @@ class AddExpenseView extends StatelessWidget {
         Column(
           children: [
             const SizedBox(height: 22), // Align with date input
-            Container(
-              decoration: BoxDecoration(
-                color: AppTheme.secondaryBlue,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Today text part
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    child: const Text(
-                      'Today',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
+            GestureDetector(
+              key: controller.dateButtonKey,
+              onTap: () => controller.toggleDateDropdown(),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppTheme.secondaryBlue,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Today text part
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      child: const Text(
+                        'Today',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
-                  ),
-                  // Arrow part (integrated)
-                  Container(
-                    padding: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
-                    child: const Icon(
-                      Icons.keyboard_arrow_up,
-                      color: Colors.white,
-                      size: 16,
+                    // Arrow part (integrated)
+                    Obx(
+                      () => Container(
+                        padding: const EdgeInsets.only(
+                          right: 8,
+                          top: 8,
+                          bottom: 8,
+                        ),
+                        child: Icon(
+                          controller.isDateDropdownOpen.value
+                              ? Icons.keyboard_arrow_down
+                              : Icons.keyboard_arrow_up,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -421,91 +454,91 @@ class AddExpenseView extends StatelessWidget {
   }
 
   Widget _buildMoreSection(ExpensesController controller) {
-    return Column(
-      children: [
-        // MORE Button
-        GestureDetector(
-          onTap: () {
-            // Toggle expanded state
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'MORE',
-                  style: TextStyle(
-                    color: AppTheme.secondaryBlue,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
+    return Obx(
+      () => Column(
+        children: [
+          // MORE Button
+          GestureDetector(
+            onTap: () => controller.toggleMoreSection(),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'MORE',
+                    style: TextStyle(
+                      color: AppTheme.secondaryBlue,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    controller.isMoreSectionExpanded.value
+                        ? Icons.keyboard_arrow_down
+                        : Icons.keyboard_arrow_up,
+                    color: AppTheme.secondaryBlue,
+                    size: 20,
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Expandable content
+          if (controller.isMoreSectionExpanded.value) ...[
+            const SizedBox(height: 16),
+
+            // Notes Section
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: TextField(
+                controller: controller.notesController,
+                style: TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w400,
                 ),
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.keyboard_arrow_up,
-                  color: AppTheme.secondaryBlue,
-                  size: 20,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  hintText: 'Notes',
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
 
-        const SizedBox(height: 16),
+            const SizedBox(height: 16),
 
-        // Notes Section
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-          decoration: BoxDecoration(
-            color: Colors.grey.shade100,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: TextField(
-            controller: controller.notesController,
-            style: TextStyle(
-              color: AppTheme.textPrimary,
-              fontSize: 16,
-              fontWeight: FontWeight.w400,
-            ),
-            maxLines: 3,
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              hintText: 'Notes',
-            ),
-          ),
-        ),
+            // Repeat Section
+            _buildSimpleDropdown('Repeat', controller.selectedRepeat.value),
 
-        const SizedBox(height: 16),
+            const SizedBox(height: 16),
 
-        // Repeat Section
-        _buildSimpleDropdown('Repeat', controller.selectedRepeat.value),
+            // Remind Section
+            _buildSimpleDropdown('Remind', controller.selectedRemind.value),
 
-        const SizedBox(height: 16),
+            const SizedBox(height: 16),
 
-        // Remind Section
-        _buildSimpleDropdown('Remind', controller.selectedRemind.value),
+            // Color Section
+            _buildColorSection(controller),
 
-        const SizedBox(height: 16),
+            const SizedBox(height: 16),
 
-        // Color Section
-        _buildColorSection(controller),
-
-        const SizedBox(height: 16),
-
-        // Image Upload Section
-        _buildImageSection(controller),
-      ],
+            // Image Upload Section
+            _buildImageSection(controller),
+          ],
+        ],
+      ),
     );
   }
 
   Widget _buildNameSection(ExpensesController controller) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-      decoration: BoxDecoration(
-        color: Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(8),
-      ),
       child: TextField(
         controller: controller.nameController,
         style: TextStyle(
@@ -701,90 +734,90 @@ class AddExpenseView extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Handle bar
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Select Category',
-                  style: TextStyle(
-                    color: AppTheme.textPrimary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                  ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Handle bar
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
                 ),
-                TextButton(
-                  onPressed: () {},
-                  child: Text(
-                    'Edit',
+              ),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Select Category',
                     style: TextStyle(
-                      color: AppTheme.secondaryBlue,
+                      color: AppTheme.textPrimary,
+                      fontSize: 20,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            ...controller.categories
-                .map(
-                  (category) => Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
+                  TextButton(
+                    onPressed: () {},
+                    child: Text(
+                      'Edit',
+                      style: TextStyle(
+                        color: AppTheme.secondaryBlue,
+                        fontWeight: FontWeight.w600,
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      tileColor: AppTheme.backgroundSecondary,
-                      leading: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: (category['color'] as Color).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          category['icon'],
-                          style: const TextStyle(fontSize: 24),
-                        ),
-                      ),
-                      title: Text(
-                        category['name'],
-                        style: TextStyle(
-                          color: AppTheme.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      trailing: Icon(
-                        Icons.arrow_forward_ios,
-                        color: AppTheme.textSecondary,
-                        size: 16,
-                      ),
-                      onTap: () {
-                        controller.selectCategory(category['name']);
-                        Get.back();
-                      },
                     ),
                   ),
-                )
-                ,
-            const SizedBox(height: 20),
-          ],
+                ],
+              ),
+              const SizedBox(height: 20),
+              ...controller.categories.map(
+                (category) => Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    tileColor: AppTheme.backgroundSecondary,
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: (category['color'] as Color).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        category['icon'],
+                        style: const TextStyle(fontSize: 24),
+                      ),
+                    ),
+                    title: Text(
+                      category['name'],
+                      style: TextStyle(
+                        color: AppTheme.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    trailing: Icon(
+                      Icons.arrow_forward_ios,
+                      color: AppTheme.textSecondary,
+                      size: 16,
+                    ),
+                    onTap: () {
+                      controller.selectCategory(category['name']);
+                      Get.back();
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
         ),
       ),
     );
@@ -887,5 +920,73 @@ class AddExpenseView extends StatelessWidget {
       'December',
     ];
     return months[month];
+  }
+
+  Widget _buildDropdownItem(ExpensesController controller, String label) {
+    return InkWell(
+      onTap: () => controller.setQuickDate(label),
+      child: Container(
+        width: 120,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: AppTheme.textPrimary,
+            fontSize: 14,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDateDropdownOverlay(ExpensesController controller) {
+    return Obx(() {
+      if (!controller.isDateDropdownOpen.value) {
+        return const SizedBox.shrink();
+      }
+
+      // Get the position of the button
+      final RenderBox? renderBox =
+          controller.dateButtonKey.currentContext?.findRenderObject()
+              as RenderBox?;
+
+      if (renderBox == null) {
+        return const SizedBox.shrink();
+      }
+
+      final position = renderBox.localToGlobal(Offset.zero);
+      final size = renderBox.size;
+
+      return Positioned(
+        top: position.dy + size.height - 70,
+        right: 16,
+        child: Material(
+          elevation: 8,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.15),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildDropdownItem(controller, 'Today'),
+                _buildDropdownItem(controller, 'Yesterday'),
+                _buildDropdownItem(controller, 'Tomorrow'),
+              ],
+            ),
+          ),
+        ),
+      );
+    });
   }
 }

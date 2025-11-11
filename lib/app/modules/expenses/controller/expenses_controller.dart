@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class ExpensesController extends GetxController {
+  // GlobalKey for positioning dropdown
+  final dateButtonKey = GlobalKey();
+
   // Form controllers
   final amountController = TextEditingController();
   final nameController = TextEditingController();
@@ -19,6 +22,9 @@ class ExpensesController extends GetxController {
   final Rx<TimeOfDay> selectedTime = TimeOfDay.now().obs;
   final RxBool isPaid = true.obs;
   final RxDouble selectedIconColor = 0.0.obs; // Hue value for color picker
+  final RxBool isDateDropdownOpen = false.obs;
+  final RxBool shouldAutoOpenCategoryPicker = true.obs;
+  final RxBool isMoreSectionExpanded = false.obs;
 
   // Category data
   final RxList<Map<String, dynamic>> categories = <Map<String, dynamic>>[
@@ -65,6 +71,8 @@ class ExpensesController extends GetxController {
     // Initialize with current date and time
     selectedDate.value = DateTime.now();
     selectedTime.value = TimeOfDay.now();
+    // Reset auto-open flag for fresh page load
+    shouldAutoOpenCategoryPicker.value = true;
   }
 
   @override
@@ -93,6 +101,30 @@ class ExpensesController extends GetxController {
 
   void updateIconColor(double hue) {
     selectedIconColor.value = hue;
+  }
+
+  void toggleDateDropdown() {
+    isDateDropdownOpen.value = !isDateDropdownOpen.value;
+  }
+
+  void setQuickDate(String option) {
+    final now = DateTime.now();
+    switch (option) {
+      case 'Today':
+        selectedDate.value = now;
+        break;
+      case 'Yesterday':
+        selectedDate.value = now.subtract(const Duration(days: 1));
+        break;
+      case 'Tomorrow':
+        selectedDate.value = now.add(const Duration(days: 1));
+        break;
+    }
+    isDateDropdownOpen.value = false;
+  }
+
+  void toggleMoreSection() {
+    isMoreSectionExpanded.value = !isMoreSectionExpanded.value;
   }
 
   void createExpense() {
